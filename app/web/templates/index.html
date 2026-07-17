@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Estoque - Registro de Saída</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@1.9.12"></script>
+</head>
+<body>
+  <main class="container">
+    <hgroup>
+      <h1>Registro de saída de medicamentos</h1>
+      <p>Interface do operador — estoque-banco</p>
+    </hgroup>
+
+    {% if erro %}
+      <article style="border-color: var(--pico-del-color, crimson);">
+        <strong>Erro:</strong> {{ erro }}
+      </article>
+    {% endif %}
+    {% if sucesso %}
+      <article style="border-color: var(--pico-ins-color, green);">
+        {{ sucesso }}
+      </article>
+    {% endif %}
+
+    <form
+      hx-post="/saida"
+      hx-target="#tabela-lotes-container"
+      hx-swap="innerHTML"
+      hx-on::after-request="if(event.detail.successful) this.reset()"
+    >
+      <div class="grid">
+        <label>
+          Lote
+          <select name="lote_id" required>
+            <option value="" disabled selected>Selecione um lote</option>
+            {% for lote in lotes %}
+              <option value="{{ lote.lote_id }}">
+                {{ lote.medicamento }} — {{ lote.numero_lote }} ({{ lote.quantidade }} disponível, {{ lote.almoxarifado }})
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label>
+          Quantidade
+          <input type="number" name="quantidade" min="1" required>
+        </label>
+      </div>
+
+      <button type="submit">Registrar saída</button>
+    </form>
+
+    <hr>
+
+    <h2>Estoque atual</h2>
+    <div id="tabela-lotes-container">
+      {% include "_tabela_lotes.html" %}
+    </div>
+  </main>
+</body>
+</html>

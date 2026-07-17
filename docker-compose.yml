@@ -1,0 +1,31 @@
+# Docker Compose para o estoque-banco
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ${POSTGRES_CONTAINER_NAME:-postgres_oltp_estoque_banco}
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-5434}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-estoque_banco_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-estoque_banco_pwd}
+      POSTGRES_DB: ${POSTGRES_DB:-estoque_banco}
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_replication_slots=10
+      - -c
+      - max_wal_senders=10
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/config/init-pg-hba.sh:/docker-entrypoint-initdb.d/01-pg-hba.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-estoque_banco_user} -d ${POSTGRES_DB:-estoque_banco}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

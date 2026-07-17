@@ -1,0 +1,28 @@
+<table id="tabela-lotes">
+  <thead>
+    <tr>
+      <th>Medicamento</th>
+      <th>Lote</th>
+      <th>Almoxarifado</th>
+      <th>Validade</th>
+      <th>Quantidade</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for lote in lotes %}
+    <tr>
+      <td>{{ lote.medicamento }}</td>
+      <td>{{ lote.numero_lote }}</td>
+      <td>{{ lote.almoxarifado }}</td>
+      <td>{{ lote.data_validade }}</td>
+      <td>
+        {% if lote.quantidade == 0 %}
+          <strong style="color: var(--pico-del-color, crimson)">{{ lote.quantidade }} (zerado)</strong>
+        {% else %}
+          {{ lote.quantidade }}
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
