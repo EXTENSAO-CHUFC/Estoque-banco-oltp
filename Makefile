@@ -23,6 +23,13 @@ restart:
 	sleep 3
 	$(MAKE) run
 
+status:
+	docker compose ps
+
+logs:
+	docker compose logs --tail=100
+
+
 # ==============================
 # INFRAESTRUTURA INDIVIDUAL (DOCKER)
 # ==============================
@@ -160,3 +167,5 @@ help:
 	@echo "make git-all msg=\"...\" → Faz add, commit e push de uma vez"
 	@echo "make git-new-branch name=... → Cria e muda para uma nova branch"
 	@echo ""
+
+	
