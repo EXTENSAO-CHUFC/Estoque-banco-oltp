@@ -41,3 +41,7 @@ def health(session: Session = Depends(get_session)):
         return {"status": "ok"}
     except Exception as exc:
         return {"status": "erro", "detalhe": str(exc)}
+
+
+
+#Esse arquivo é responsável por lidar com as rotas web da aplicação, incluindo a página inicial, a listagem de lotes, o registro de saídas e a verificação de saúde do banco de dados. Ele utiliza FastAPI para criar endpoints e Jinja2 para renderizar templates HTML.

@@ -56,3 +56,5 @@ class EstoqueService:
         except Exception:
             self.session.rollback()
             raise
+
+#Arquivo responsável por gerenciar a lógica de negócios relacionada ao estoque de medicamentos, incluindo a listagem de lotes, o registro de saídas e a verificação de disponibilidade de estoque. Ele utiliza repositórios para interagir com o banco de dados e define exceções personalizadas para lidar com erros específicos do domínio do estoque.
