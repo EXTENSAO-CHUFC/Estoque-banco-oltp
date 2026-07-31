@@ -10,10 +10,8 @@ Faz tudo que hoje é manual (ver README):
   5. Sobe a simulação de saída (background) e o dashboard web (background)
   6. Abre o navegador no dashboard
 
-O consumidor de reabastecimento (Kafka) NÃO é iniciado aqui, porque ele
-depende do Kafka do repositório estoque-analytics-cdc. Se esse Kafka
-estiver no ar, suba-o manualmente com:
-    python -m app.consumers.reabastecimento_consumer
+O consumidor Kafka é iniciado automaticamente. Se o Kafka ainda não estiver
+disponível, ele permanece tentando reconectar em background.
 """
 import json
 import os
@@ -111,10 +109,23 @@ def aplicar_schema():
         "infra/postgres/ddl/02_indexes.sql",
         "infra/postgres/ddl/03_constraints.sql",
         "infra/postgres/ddl/04_publication.sql",
+        "infra/postgres/ddl/05_consumer_idempotencia.sql",
         "infra/postgres/roles/01_replication_user.sql",
     ]:
         aplicar_sql(arquivo)
     print("✅ Schema aplicado com sucesso.")
+
+
+def aplicar_atualizacoes_schema():
+    """Aplica evoluções idempotentes mesmo quando o banco já existe."""
+    print("🔧 Aplicando atualizações idempotentes do schema...")
+    for arquivo in [
+        "infra/postgres/ddl/03_constraints.sql",
+        "infra/postgres/ddl/05_consumer_idempotencia.sql",
+        "infra/postgres/ddl/06_lotes_fornecedores_not_null.sql",
+    ]:
+        aplicar_sql(arquivo)
+    print("✅ Atualizações do schema aplicadas.")
 
 
 def carregar_seeds():
@@ -157,13 +168,17 @@ def salvar_pids(pids: dict):
 
 
 def iniciar_servicos_python():
+    from app.config.settings import settings
+
+    pids = {}
+
     print("🤖 Iniciando a simulação de saída em background...")
-    pid_simulacao = iniciar_processo_background(
+    pids["simulacao"] = iniciar_processo_background(
         [sys.executable, "-m", "scripts.simular_saidas"], "simulacao"
     )
 
     print("🌐 Iniciando o dashboard web (FastAPI/uvicorn) em background...")
-    pid_dashboard = iniciar_processo_background(
+    pids["dashboard"] = iniciar_processo_background(
         [
             sys.executable,
             "-m",
@@ -177,7 +192,20 @@ def iniciar_servicos_python():
         "dashboard",
     )
 
-    salvar_pids({"simulacao": pid_simulacao, "dashboard": pid_dashboard})
+    if settings.enable_replenishment_consumer:
+        print("📥 Iniciando o consumidor de reabastecimento em background...")
+        pids["consumidor_reabastecimento"] = iniciar_processo_background(
+            [
+                sys.executable,
+                "-m",
+                "app.consumers.reabastecimento_consumer",
+            ],
+            "consumidor_reabastecimento",
+        )
+    else:
+        print("ℹ️  Consumidor de reabastecimento desativado pelo .env.")
+
+    salvar_pids(pids)
 
 
 def abrir_navegador():
@@ -195,6 +223,7 @@ def main():
     subir_docker()
     esperar_postgres()
     aplicar_schema()
+    aplicar_atualizacoes_schema()
     carregar_seeds()
 
     print("\n⏳ Aguardando os serviços aquecerem (5 segundos)...")
@@ -209,14 +238,9 @@ def main():
 
     print("\n✅ Sistema rodando em background!")
     print(f"👉 Dashboard: http://localhost:{WEB_APP_PORT}")
-    print("👉 Logs da simulação: simulacao.log | Logs do dashboard: dashboard.log")
+    print("👉 Logs: simulacao.log | dashboard.log | consumidor_reabastecimento.log")
     print("👉 Para desligar tudo, digite: python -m scripts.encerrar")
     print("👉 Para ver os logs do Postgres: docker compose logs -f postgres")
-    print(
-        "\nℹ️  O consumidor de reabastecimento (Kafka) não foi iniciado — ele "
-        "depende do Kafka do repositório estoque-analytics-cdc. Se precisar "
-        "dele, rode manualmente: python -m app.consumers.reabastecimento_consumer"
-    )
 
 
 if __name__ == "__main__":

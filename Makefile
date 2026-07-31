@@ -52,6 +52,8 @@ schema:
 	psql -h localhost -p 5434 -U estoque_banco_user -d estoque_banco -f infra/postgres/ddl/02_indexes.sql
 	psql -h localhost -p 5434 -U estoque_banco_user -d estoque_banco -f infra/postgres/ddl/03_constraints.sql
 	psql -h localhost -p 5434 -U estoque_banco_user -d estoque_banco -f infra/postgres/ddl/04_publication.sql
+	psql -h localhost -p 5434 -U estoque_banco_user -d estoque_banco -f infra/postgres/ddl/05_consumer_idempotencia.sql
+	psql -h localhost -p 5434 -U estoque_banco_user -d estoque_banco -f infra/postgres/ddl/06_lotes_fornecedores_not_null.sql
 	psql -h localhost -p 5434 -U estoque_banco_user -d estoque_banco -f infra/postgres/roles/01_replication_user.sql
 
 carga:
@@ -142,7 +144,7 @@ help:
 	@echo "Comandos disponíveis para o estoque-banco:"
 	@echo ""
 	@echo "--- OPERAÇÃO PRINCIPAL ---"
-	@echo "make run           → Inicia todo o sistema (Docker, schema, seeds, simulação, dashboard)"
+	@echo "make run           → Inicia Docker, schema, seeds, simulação, dashboard e consumer Kafka"
 	@echo "make stop          → Desliga o sistema com segurança"
 	@echo "make restart       → Desliga e liga o sistema novamente"
 	@echo ""
