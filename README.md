@@ -1,4 +1,4 @@
-# estoque-banco
+# Estoque-Banco_OLTP
 
 Este repositório contém o sistema central de inventário (OLTP) para a solução de gerenciamento de estoque.
 
