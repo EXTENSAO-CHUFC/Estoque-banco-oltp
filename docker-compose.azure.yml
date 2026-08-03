@@ -1,0 +1,117 @@
+# AVISO: Compose de deploy Azure. Não substitui o docker-compose.yml local.
+name: estoque-oltp-azure
+
+x-app-common: &app-common
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  env_file:
+    - .env.azure
+  networks:
+    - estoque-network
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: estoque-postgres
+    restart: unless-stopped
+    env_file:
+      - .env.azure
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-estoque_banco_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env.azure}
+      POSTGRES_DB: ${POSTGRES_DB:-estoque_banco}
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_replication_slots=10
+      - -c
+      - max_wal_senders=10
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/config/init-pg-hba.sh:/docker-entrypoint-initdb.d/01-pg-hba.sh:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-estoque_banco_user} -d ${POSTGRES_DB:-estoque_banco}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks:
+      estoque-network:
+        aliases:
+          - postgres
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  db-init:
+    <<: *app-common
+    container_name: estoque-db-init
+    restart: "no"
+    command: python -m scripts.preparar_banco_container
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    <<: *app-common
+    container_name: estoque-web
+    command: >-
+      uvicorn app.web.app_web:app
+      --host 0.0.0.0
+      --port 8000
+      --proxy-headers
+      --forwarded-allow-ips=*
+    expose:
+      - "8000"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  consumer-reabastecimento:
+    <<: *app-common
+    container_name: estoque-consumer-reabastecimento
+    command: python -m app.consumers.reabastecimento_consumer
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
+
+networks:
+  estoque-network:
+    external: true
+    name: estoque-network
